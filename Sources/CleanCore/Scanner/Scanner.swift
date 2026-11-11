@@ -119,7 +119,8 @@ public struct Scanner: Sendable {
                     note: note,
                     preselected: preselect,
                     partiallyUnreadable: info.unreadable > 0,
-                    blockedCount: rule.aggregate ? 0 : info.blocked
+                    blockedCount: rule.aggregate ? 0 : info.blocked,
+                    month: candidate.month
                 ))
             }
             // 月份、版本这类本身有顺序的保持原顺序，其余按大小降序

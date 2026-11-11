@@ -305,3 +305,54 @@ let emptyContext = ScanContext(running: RunningAppsSnapshot(), projectRoots: [])
         #expect(FileManager.default.fileExists(atPath: box.root.appendingPathComponent("project/node_modules/a/index.js").path))
     }
 }
+
+@Suite struct AgeFilterTests {
+    let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }()
+
+    func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day))!
+    }
+
+    func older(_ age: AgeFilter, _ month: String, now: Date) -> Bool {
+        age.includes(month: month, now: now, calendar: calendar)
+    }
+
+    @Test func onlyWholeMonthsBeforeCutoffAreIncluded() {
+        let now = date(2026, 11, 11)
+        // 1 个月前：截止 10-11，10 月还没有整月过去
+        #expect(older(.oneMonth, "2026-09", now: now))
+        #expect(!older(.oneMonth, "2026-10", now: now))
+        #expect(!older(.oneMonth, "2026-11", now: now))
+        // 3 个月前：截止 08-11
+        #expect(older(.threeMonths, "2026-07", now: now))
+        #expect(!older(.threeMonths, "2026-08", now: now))
+        // 半年前：截止 05-11
+        #expect(older(.sixMonths, "2026-04", now: now))
+        #expect(!older(.sixMonths, "2026-05", now: now))
+        // 1 年前：截止 2025-11-11
+        #expect(older(.oneYear, "2025-10", now: now))
+        #expect(!older(.oneYear, "2025-11", now: now))
+        // 异常日期的月份也能选上，格式不对的不选
+        #expect(older(.oneYear, "1970-01", now: now))
+        #expect(!older(.oneYear, "notes", now: now))
+    }
+
+    @Test func monthEndingExactlyAtCutoffIsIncluded() {
+        let now = date(2026, 11, 1)
+        #expect(older(.oneMonth, "2026-09", now: now))
+        #expect(!older(.oneMonth, "2026-10", now: now))
+    }
+
+    @Test func scannedMonthItemsKeepTheirMonth() async throws {
+        let box = try Sandbox()
+        try box.file("attach/chatA/2024-10/Img/1.jpg")
+        try box.file("attach/chatB/2024-9/Img/2.jpg")
+        let rule = box.rule(matcher: .monthFolders, paths: ["attach/*"], risk: .manual, action: .trash)
+        let results = await Scanner(rules: [rule]).scan(context: emptyContext)
+        #expect(results.first?.items.map(\.month) == ["2024-09", "2024-10"])
+    }
+}

@@ -30,6 +30,8 @@ struct Candidate {
     var note: String?
     /// nil 表示按风险等级决定
     var preselect: Bool?
+    /// 按月份聚合时的月份，如 `2024-10`
+    var month: String? = nil
 }
 
 struct MatchOutput {
@@ -394,7 +396,8 @@ enum Matchers {
             output.candidates.append(Candidate(
                 title: month,
                 detail: urls.count == 1 ? PathExpander.abbreviate(urls[0].path) : "分布在 \(urls.count) 个会话目录",
-                urls: urls
+                urls: urls,
+                month: month
             ))
         }
         return output

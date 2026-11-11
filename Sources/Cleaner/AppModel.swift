@@ -129,6 +129,36 @@ final class AppModel {
         }
     }
 
+    // MARK: - 按时间勾选（按月份列出的聊天文件）
+
+    /// 分类里按月份列出、可以清理的项
+    private func monthItems(in category: CleanCategory) -> [(item: ScanItem, month: String)] {
+        results(in: category)
+            .filter { $0.rule.action != .reveal }
+            .flatMap(\.items)
+            .compactMap { item in item.month.map { (item, $0) } }
+    }
+
+    func hasMonthItems(in category: CleanCategory) -> Bool {
+        !monthItems(in: category).isEmpty
+    }
+
+    /// 选这一档时会勾选多少空间，显示在菜单里
+    func monthItemsSize(olderThan age: AgeFilter, in category: CleanCategory) -> Int64 {
+        let now = Date()
+        return monthItems(in: category)
+            .filter { age.includes(month: $0.month, now: now) }
+            .reduce(0) { $0 + $1.item.reclaimable }
+    }
+
+    /// 早于所选时间的月份全部勾上，较新的月份取消勾选；缓存等其他项不变
+    func selectMonthItems(olderThan age: AgeFilter, in category: CleanCategory) {
+        let now = Date()
+        for (item, month) in monthItems(in: category) {
+            setSelected(item, age.includes(month: month, now: now))
+        }
+    }
+
     // MARK: - 清理
 
     func pendingTasks() -> [CleanTask] {

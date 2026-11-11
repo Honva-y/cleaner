@@ -44,9 +44,9 @@ struct CategoryView: View {
                 CleanBar(category: category)
             }
         }
-        .onAppear {
-            // 截图模式下展开前两条规则，方便检查明细
-            if DebugSnapshot.isActive { expanded = Set(results.prefix(2).map(\.id)) }
+        .task(id: category) {
+            // 截图模式下展开每个分类的前两条规则，方便检查明细
+            if DebugSnapshot.isActive { expanded.formUnion(results.prefix(2).map(\.id)) }
         }
         .navigationTitle(category.title)
         .navigationSubtitle(model.lastScanDate == nil ? "" : "共 \(model.totalSize(in: category).bytes)")

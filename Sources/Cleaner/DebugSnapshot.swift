@@ -49,6 +49,12 @@ enum DebugSnapshot {
             capture(name, in: dir)
         }
 
+        // 按时间勾选：聊天软件页选“3 个月前”后再截一次
+        NotificationCenter.default.post(name: .debugNavigate, object: Destination.category(.chat))
+        model.selectMonthItems(olderThan: .threeMonths, in: .chat)
+        await pause(1.5)
+        capture("3-9-chat-3-months", in: dir)
+
         NotificationCenter.default.post(name: .debugNavigate, object: Destination.overview)
         await pause(1)
         NotificationCenter.default.post(name: .debugShowConfirm, object: nil)

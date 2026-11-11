@@ -13,7 +13,7 @@ macOS 存储清理工具，面向开发者和国内用户。核心目标：**找
 | 浏览器 | Chrome / Edge / Arc / Safari / Firefox 缓存，Chrome 网站离线数据 |
 | 开发工具 | 项目构建产物（node_modules、build、target、.next、.venv…）、npm / Gradle / Maven / Go / Cargo / pip 缓存、Xcode、模拟器、JetBrains 旧版本、nvm 旧版 Node、Docker（只展示） |
 | AI 工具 | Claude / ChatGPT / Codex / Cursor / Trae 等缓存、Codex 归档会话、本地模型（只展示） |
-| 聊天软件 | 微信、企业微信、QQ、飞书缓存；微信 / 企业微信的视频、图片、文件按月份列出 |
+| 聊天软件 | 微信、企业微信、QQ、飞书缓存；微信 / 企业微信的视频、图片、文件按月份列出，可以按 1 个月 / 3 个月 / 半年 / 1 年前批量勾选 |
 
 ### 设备状态（概览页）
 

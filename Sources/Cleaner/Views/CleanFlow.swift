@@ -25,6 +25,9 @@ struct CleanBar: View {
             }
             Spacer()
             if let category {
+                if model.hasMonthItems(in: category) {
+                    AgeSelectMenu(category: category)
+                }
                 Button("全不选") {
                     model.results(in: category).forEach { model.setSelected($0, false) }
                 }
@@ -49,6 +52,28 @@ struct CleanBar: View {
         .onReceive(NotificationCenter.default.publisher(for: .debugShowConfirm)) { _ in
             if category == nil { confirming = true }
         }
+    }
+}
+
+/// 按时间勾选按月份列出的聊天文件，每档显示会勾选多少空间
+struct AgeSelectMenu: View {
+    @Environment(AppModel.self) private var model
+    let category: CleanCategory
+
+    var body: some View {
+        Menu("按时间勾选") {
+            ForEach(AgeFilter.allCases) { age in
+                let size = model.monthItemsSize(olderThan: age, in: category)
+                Button("\(age.title)的（\(size.bytes)）") {
+                    model.selectMonthItems(olderThan: age, in: category)
+                }
+                .disabled(size == 0)
+            }
+            Divider()
+            Text("只勾选整个月都早于所选时间的月份，较新的月份会取消勾选")
+        }
+        .fixedSize()
+        .help("按月份列出的聊天视频、图片和文件，按时间批量勾选")
     }
 }
 

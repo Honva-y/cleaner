@@ -22,6 +22,8 @@ public struct ScanItem: Identifiable, Sendable, Hashable {
     public var partiallyUnreadable: Bool
     /// 当前用户删不掉的条目数；大于 0 时清理会整项跳过，避免只删一半
     public var blockedCount: Int
+    /// 按月份列出的项（聊天文件）所属的月份，如 `2024-10`；用于按时间批量勾选
+    public var month: String?
 
     public init(
         ruleID: String,
@@ -36,7 +38,8 @@ public struct ScanItem: Identifiable, Sendable, Hashable {
         note: String? = nil,
         preselected: Bool,
         partiallyUnreadable: Bool = false,
-        blockedCount: Int = 0
+        blockedCount: Int = 0,
+        month: String? = nil
     ) {
         self.id = ruleID + "|" + (urls.first?.path ?? title)
         self.ruleID = ruleID
@@ -52,6 +55,7 @@ public struct ScanItem: Identifiable, Sendable, Hashable {
         self.preselected = preselected
         self.partiallyUnreadable = partiallyUnreadable
         self.blockedCount = blockedCount
+        self.month = month
     }
 }
 
