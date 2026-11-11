@@ -17,7 +17,7 @@ enum HeadlessMetrics {
         print("内存 已用 \(gb(m.used)) / \(gb(m.total))：App \(gb(m.app)) · 联动 \(gb(m.wired)) · 压缩 \(gb(m.compressed)) · 缓存文件 \(gb(m.cached)) · 压力 \(m.pressure.title)")
         print("交换 已用 \(gb(m.swapUsed))，交换文件占磁盘 \(gb(m.swapFileSize))")
         if let n = s.network {
-            print("网络 ↓ \(ByteCountFormatter.string(fromByteCount: Int64(n.download), countStyle: .file))/s ↑ \(ByteCountFormatter.string(fromByteCount: Int64(n.upload), countStyle: .file))/s")
+            print("网络 ↓ \(Int64(n.download).bytes)/s ↑ \(Int64(n.upload).bytes)/s")
         }
         if let b = s.battery {
             print("电池 \(b.percent)% 充电中=\(b.isCharging) 已充满=\(b.isCharged) 电源=\(b.onACPower) 剩余=\(b.minutesRemaining.map(String.init) ?? "-") 分钟 循环=\(b.cycleCount ?? -1) 健康=\(Int((b.health ?? 0) * 100))% 温度=\(b.temperature ?? 0)°C")
@@ -30,6 +30,6 @@ enum HeadlessMetrics {
     }
 
     static func gb(_ bytes: UInt64) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .memory)
+        bytes.memoryBytes
     }
 }
