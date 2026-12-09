@@ -1,6 +1,6 @@
 #!/bin/bash
-# 构建 Cleaner.app（不需要 Xcode，只需 Command Line Tools）
-#   scripts/build-app.sh            # release 构建，输出 build/Cleaner.app
+# 构建余格.app（不需要 Xcode，只需 Command Line Tools）
+#   scripts/build-app.sh            # release 构建，输出 build/余格.app
 #   scripts/build-app.sh --open     # 构建后直接打开
 #   scripts/build-app.sh --install  # 构建后复制到 /Applications（启动台里才能看到）
 #   两个参数可以一起用，此时打开的是 /Applications 里的副本
@@ -10,7 +10,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CONFIG=release
-APP=build/Cleaner.app
+APP_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleName" Resources/Info.plist)
+APP="build/$APP_NAME.app"
 INSTALL_DIR=/Applications
 # 默认用本机已有的自签名证书
 SIGN_IDENTITY="${CODESIGN_IDENTITY:-SnapLite Dev}"
@@ -34,9 +35,9 @@ for arch in $ARCHS; do
 done
 
 # logo 源图或生成脚本有更新时重新生成图标
-if [ ! -f Resources/AppIcon.icns ] || [ Resources/AppIcon-source.png -nt Resources/AppIcon.icns ] \
+if [ ! -f Resources/AppIcon.icns ] || [ Resources/AppIcon-source.svg -nt Resources/AppIcon.icns ] \
    || [ scripts/make-icon.swift -nt Resources/AppIcon.icns ]; then
-  swift scripts/make-icon.swift Resources/AppIcon-source.png Resources/AppIcon.icns
+  swift scripts/make-icon.swift Resources/AppIcon-source.svg Resources/AppIcon.icns
 fi
 
 rm -rf "$APP"
@@ -60,13 +61,70 @@ codesign --force --deep --sign "$SIGN_IDENTITY" "$APP"
 echo "已生成 ${APP}（签名：$([ "$SIGN_IDENTITY" = "-" ] && echo ad-hoc || echo "$SIGN_IDENTITY")，架构：${ARCHS}）"
 
 if [ "$INSTALL" = 1 ]; then
-  # 正在运行时先退出，避免替换掉运行中的 App
-  if pgrep -xq Cleaner; then
-    osascript -e 'quit app id "com.cleaner.app"' 2>/dev/null || true
+  TARGET="$INSTALL_DIR/$APP_NAME.app"
+  PREVIOUS="$INSTALL_DIR/Cleaner.app"
+  LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  if [ -e "$TARGET" ]; then
+    if [ -e "$PREVIOUS" ]; then
+      echo "同时存在 $TARGET 和 $PREVIOUS，请先确认要替换的应用" >&2
+      exit 1
+    fi
+    PREVIOUS="$TARGET"
   fi
-  rm -rf "$INSTALL_DIR/Cleaner.app"
-  ditto "$APP" "$INSTALL_DIR/Cleaner.app"
-  APP="$INSTALL_DIR/Cleaner.app"
+  if [ -e "$PREVIOUS" ] &&
+     [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PREVIOUS/Contents/Info.plist")" != "com.cleaner.app" ]; then
+    echo "应用标识不匹配，跳过替换：$PREVIOUS" >&2
+    exit 1
+  fi
+
+  STAGING=$(mktemp -d "$INSTALL_DIR/.cleaner-install.XXXXXXXX")
+  trap 'rm -rf "$STAGING"' EXIT
+  ditto "$APP" "$STAGING/$APP_NAME.app"
+  codesign --verify --deep --strict "$STAGING/$APP_NAME.app"
+
+  if pgrep -xq Cleaner; then
+    osascript -e 'quit app id "com.cleaner.app"'
+    for attempt in {1..20}; do
+      pgrep -xq Cleaner || break
+      sleep 0.5
+    done
+    if pgrep -xq Cleaner; then
+      echo "余格仍在运行，已中止替换" >&2
+      exit 1
+    fi
+  fi
+
+  BACKUP=""
+  if [ -e "$PREVIOUS" ]; then
+    BACKUP_ROOT="$HOME/Library/Application Support/Cleaner-reinstall-backups"
+    mkdir -p "$BACKUP_ROOT"
+    BACKUP_DIR=$(mktemp -d "$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S).XXXXXXXX")
+    BACKUP="$BACKUP_DIR/${PREVIOUS##*/}.backup"
+    # 保留原 Bundle ID 下的设置，以及原目录里的历史、自定义规则和操作日志。
+    for path in "Application Support/Cleaner" "Logs/Cleaner" "Preferences/com.cleaner.app.plist" \
+      "Saved Application State/com.cleaner.app.savedState"; do
+      if [ -e "$HOME/Library/$path" ]; then
+        ditto "$HOME/Library/$path" "$BACKUP_DIR/Data/Library/$path"
+      fi
+    done
+    "$LSREGISTER" -u "$PREVIOUS"
+    if ! mv "$PREVIOUS" "$BACKUP"; then
+      "$LSREGISTER" -f "$PREVIOUS"
+      exit 1
+    fi
+  fi
+  if ! mv "$STAGING/$APP_NAME.app" "$TARGET"; then
+    if [ -n "$BACKUP" ]; then
+      mv "$BACKUP" "$PREVIOUS"
+      "$LSREGISTER" -f "$PREVIOUS"
+    fi
+    exit 1
+  fi
+  if [ -n "$BACKUP" ]; then
+    echo "旧应用已备份到 $BACKUP"
+  fi
+  "$LSREGISTER" -f "$TARGET"
+  APP="$TARGET"
   echo "已安装到 $APP"
 fi
 

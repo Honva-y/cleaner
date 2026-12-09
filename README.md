@@ -1,4 +1,4 @@
-# Cleaner
+# 余格
 
 macOS 存储清理工具，面向开发者和国内用户。核心目标：**找到真正占空间的东西，并且安全地删掉**。
 
@@ -46,7 +46,7 @@ macOS 存储清理工具，面向开发者和国内用户。核心目标：**找
 
 ## 下载
 
-在 [Releases](https://github.com/Honva-y/cleaner/releases) 下载 `Cleaner-<版本>.dmg`，打开后把 Cleaner 拖到“应用程序”文件夹。安装包是通用版本，Apple 芯片和 Intel 的 Mac 都可以用。
+在 [Releases](https://github.com/Honva-y/cleaner/releases) 下载安装包，打开后把应用拖到“应用程序”文件夹。安装包是通用版本，Apple 芯片和 Intel 的 Mac 都可以用。
 
 安装包没有经过 Apple 公证，第一次打开会提示“无法验证开发者”：先打开一次，再到 **系统设置 → 隐私与安全性** 页面下方点 **仍要打开**。
 
@@ -58,13 +58,15 @@ macOS 存储清理工具，面向开发者和国内用户。核心目标：**找
 scripts/build-app.sh --open
 ```
 
-生成的 App 在 `build/Cleaner.app`。启动台只显示“应用程序”文件夹里的 App，加 `--install` 会在构建后复制到 `/Applications`：
+生成的 App 在 `build/余格.app`。启动台只显示“应用程序”文件夹里的 App，加 `--install` 会在构建后安装到 `/Applications`：
 
 ```bash
 scripts/build-app.sh --install --open
 ```
 
-首次使用请先在 **系统设置 → 隐私与安全性 → 完全磁盘访问** 中添加 Cleaner，然后重新打开。否则扫描到微信等 App 的数据时系统会弹窗询问，扫描会暂停等待；废纸篓、Safari、邮件也无法扫描。
+从 Cleaner 升级时，安装脚本会先退出旧应用，将旧包和数据备份到 `~/Library/Application Support/Cleaner-reinstall-backups/`。余格继续读取原来的设置、清理记录和自定义规则。
+
+首次使用请先在 **系统设置 → 隐私与安全性 → 完全磁盘访问** 中添加余格，然后重新打开。否则扫描到微信等 App 的数据时系统会弹窗询问，扫描会暂停等待；废纸篓、Safari、邮件也无法扫描。
 
 > 打包脚本默认用本机的代码签名证书 `SnapLite Dev` 签名，可以用 `CODESIGN_IDENTITY="证书名"` 换成别的证书（`security find-identity -v -p codesigning` 查看可用证书）。用固定证书签名时，重新构建后授权仍然有效；找不到证书会退回 ad-hoc 签名，每次重新构建都要重新授权。
 
@@ -80,7 +82,7 @@ swift run -c release Cleaner --metrics
 # 运行单元测试
 scripts/test.sh
 
-# 打包成 build/Cleaner-<版本>.dmg 和 .zip（通用版本，同时支持 Apple 芯片和 Intel）
+# 打包成 build/余格-<版本>.dmg 和 .zip（通用版本，同时支持 Apple 芯片和 Intel）
 scripts/package.sh
 
 # 开发用：自动扫描并把每个页面截图保存到目录，然后退出（不会执行清理）

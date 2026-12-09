@@ -6,7 +6,7 @@ struct CleanerApp: App {
     @State private var monitor = SystemMonitor()
 
     var body: some Scene {
-        Window("Cleaner", id: "main") {
+        Window("余格", id: "main") {
             ContentView()
                 .environment(model)
                 .environment(monitor)

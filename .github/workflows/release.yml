@@ -1,4 +1,4 @@
-# 打包 Cleaner 安装包
+# 打包余格安装包
 # - 推送 v* 标签（如 v0.1.0）：测试、打包，并发布到 GitHub Release
 # - 手动运行（Actions 页面的 Run workflow）：只测试和打包，安装包在本次运行的 Artifacts 里
 name: 打包发布
@@ -37,7 +37,7 @@ jobs:
 
       - name: 检查通用版本
         run: |
-          BIN=build/Cleaner.app/Contents/MacOS/Cleaner
+          BIN=build/余格.app/Contents/MacOS/Cleaner
           lipo -info "$BIN"
           lipo "$BIN" -verify_arch arm64 x86_64
           arch -arm64 "$BIN" --metrics
@@ -51,10 +51,10 @@ jobs:
       - name: 上传到本次运行的 Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Cleaner
+          name: 余格
           path: |
-            build/Cleaner-*.dmg
-            build/Cleaner-*.zip
+            build/余格-*.dmg
+            build/余格-*.zip
 
       - name: 发布到 Release
         if: startsWith(github.ref, 'refs/tags/')
@@ -64,16 +64,18 @@ jobs:
           cat > "$RUNNER_TEMP/notes.md" <<'EOF'
           ## 安装
 
-          下载 `Cleaner-*.dmg`，打开后把 Cleaner 拖到“应用程序”文件夹。需要 macOS 14 或更高版本，Apple 芯片和 Intel 的 Mac 都可以用。
+          下载 `余格-*.dmg`，打开后把余格拖到“应用程序”文件夹。需要 macOS 14 或更高版本，Apple 芯片和 Intel 的 Mac 都可以用。
+
+          从 Cleaner 升级时，先退出并备份旧应用，再将旧应用移出“应用程序”文件夹。设置和清理记录会继续沿用。
 
           这个安装包没有经过 Apple 公证，第一次打开时系统会提示“无法验证开发者”：
-          1. 先尝试打开一次 Cleaner，然后关掉提示；
+          1. 先尝试打开一次余格，然后关掉提示；
           2. 打开 **系统设置 → 隐私与安全性**，在页面下方点 **仍要打开**。
 
-          也可以在终端运行 `xattr -dr com.apple.quarantine /Applications/Cleaner.app` 后再打开。
+          也可以在终端运行 `xattr -dr com.apple.quarantine /Applications/余格.app` 后再打开。
 
-          首次使用请在 **系统设置 → 隐私与安全性 → 完全磁盘访问** 中添加 Cleaner。每个新版本都需要重新授权一次。
+          首次使用请在 **系统设置 → 隐私与安全性 → 完全磁盘访问** 中添加余格。每个新版本都需要重新授权一次。
           EOF
-          gh release create "$GITHUB_REF_NAME" build/Cleaner-*.dmg build/Cleaner-*.zip \
-            --title "Cleaner $GITHUB_REF_NAME" \
+          gh release create "$GITHUB_REF_NAME" build/余格-*.dmg build/余格-*.zip \
+            --title "余格 $GITHUB_REF_NAME" \
             --notes-file "$RUNNER_TEMP/notes.md"

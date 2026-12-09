@@ -171,7 +171,7 @@ struct FullDiskAccessBanner: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("需要“完全磁盘访问”权限").font(.headline)
-                Text("否则扫描微信等 App 的数据时，系统会弹窗询问，扫描会暂停；废纸篓、Safari、邮件也无法扫描。授权后请重新打开 Cleaner。")
+                Text("否则扫描微信等 App 的数据时，系统会弹窗询问，扫描会暂停；废纸篓、Safari、邮件也无法扫描。授权后请重新打开余格。")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -61,7 +61,7 @@ private struct GeneralSettings: View {
                     Spacer()
                     Button("打开系统设置") { model.openFullDiskAccessSettings() }
                 }
-                Text("扫描废纸篓、Safari、邮件等受保护的位置需要此权限。授权后请重新打开 Cleaner。")
+                Text("扫描废纸篓、Safari、邮件等受保护的位置需要此权限。授权后请重新打开余格。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
