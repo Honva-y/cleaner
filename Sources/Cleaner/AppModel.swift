@@ -16,6 +16,7 @@ final class AppModel {
         case idle, scanning, scanned, cleaning
     }
 
+    let analysis = DiskAnalysisModel()
     let settings: AppSettings
     private(set) var rules: [Rule]
     private(set) var ruleLoadErrors: [String]

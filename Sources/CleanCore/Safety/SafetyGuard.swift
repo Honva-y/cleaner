@@ -69,6 +69,10 @@ public struct SafetyGuard: Sendable {
         let depth = path.dropFirst(root.count).split(separator: "/").count
         if depth < 2 { return .rejected("目录层级太浅") }
 
+        return checkProtection(path)
+    }
+
+    func checkProtection(_ path: String) -> Verdict {
         for protected in protectedPaths {
             if path == protected || path.hasPrefix(protected + "/") {
                 return .rejected("在保护清单中")

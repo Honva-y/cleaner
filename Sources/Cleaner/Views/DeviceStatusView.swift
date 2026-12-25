@@ -3,14 +3,28 @@ import Charts
 import CleanCore
 import SwiftUI
 
-/// 概览页顶部的设备状态：机型信息 + CPU / 内存 / 网络 / 电池卡片
+struct DeviceStatusView: View {
+    @Environment(SystemMonitor.self) private var monitor
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                DeviceStatusSection()
+                SwapTip()
+            }.padding(24)
+        }
+        .navigationTitle("设备状态")
+        .onAppear { monitor.start() }
+        .onDisappear { monitor.stop() }
+    }
+}
+
 struct DeviceStatusSection: View {
     @Environment(SystemMonitor.self) private var monitor
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("设备状态").font(.headline)
                 Text(machineSummary)
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -532,4 +546,18 @@ func formatUptime(_ interval: TimeInterval) -> String {
 
 func formatMinutes(_ minutes: Int) -> String {
     minutes >= 60 ? "\(minutes / 60) 小时 \(minutes % 60) 分钟" : "\(minutes) 分钟"
+}
+struct SwapTip: View {
+    @Environment(SystemMonitor.self) private var monitor
+
+    var body: some View {
+        if let snapshot = monitor.snapshot, snapshot.memory.swapFileSize >= 2 << 30 {
+            let days = Int(snapshot.uptime / 86400)
+            StatusNote(
+                "其中交换文件占用了 \(Int64(snapshot.memory.swapFileSize).bytes)：内存不够用时，系统会把数据暂存到磁盘上。\(days >= 7 ? "这台 Mac 已连续运行 \(days) 天，" : "")重启后这部分空间会释放。",
+                systemImage: "arrow.triangle.2.circlepath",
+                font: .callout
+            )
+        }
+    }
 }

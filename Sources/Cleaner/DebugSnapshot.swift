@@ -27,12 +27,15 @@ enum DebugSnapshot {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         await pause(2.5)
         capture("0-welcome", in: dir)
+        NotificationCenter.default.post(name: .debugNavigate, object: Destination.device)
+        await pause(1.5)
         NotificationCenter.default.post(name: .debugToggleTopApps, object: nil)
         await pause(1)
         capture("0b-top-apps", in: dir)
         NotificationCenter.default.post(name: .debugToggleTopApps, object: nil)
         await pause(0.5)
 
+        NotificationCenter.default.post(name: .debugNavigate, object: Destination.overview)
         model.startScan()
         await pause(3)
         capture("1-scanning", in: dir)
@@ -43,9 +46,10 @@ enum DebugSnapshot {
             pages.append(("3-\(index)-\(category.rawValue)", .category(category)))
         }
         pages.append(("4-history", .history))
+        pages.append(("4-applications", .applications))
         for (name, destination) in pages {
             NotificationCenter.default.post(name: .debugNavigate, object: destination)
-            await pause(1.5)
+            await pause(destination == .applications ? 7 : 1.5)
             capture(name, in: dir)
         }
 

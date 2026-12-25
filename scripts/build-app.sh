@@ -48,6 +48,7 @@ else
   lipo -create "${BINS[@]}" -output "$APP/Contents/MacOS/Cleaner"
 fi
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/Storage.svg "$APP/Contents/Resources/"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 # 用固定证书签名，系统按“Bundle ID + 证书”识别 App，重新构建后“完全磁盘访问”授权仍然有效。

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="840" height="528" viewBox="0 0 280 176" fill="none" aria-hidden="true">
+<defs>
+<pattern id="yggrid" width="54" height="28" patternUnits="userSpaceOnUse"><path d="M0 0L54 28M0 28L54 0" stroke="#c5f7a5" stroke-opacity=".13" stroke-width=".65"/></pattern>
+<linearGradient id="ygmetal"><stop stop-color="#51665a"/><stop offset=".48" stop-color="#192e23"/><stop offset=".52" stop-color="#56725c"/><stop offset="1" stop-color="#22352d"/></linearGradient>
+<linearGradient id="ygtop" x2=".85" y2="1"><stop stop-color="#f0ffd5"/><stop offset=".46" stop-color="#c7fb7d"/><stop offset="1" stop-color="#7bc338"/></linearGradient>
+<linearGradient id="ygedge"><stop stop-color="#adf550"/><stop offset=".5" stop-color="#79b638"/><stop offset=".54" stop-color="#c4ff64"/><stop offset="1" stop-color="#54862e"/></linearGradient>
+<g id="ygdisk"><path d="M-76 0V12Q-76 17-68 21L-12 49Q0 55 12 49L68 21Q76 17 76 12V0" fill="url(#ygmetal)" stroke="#789481"/><path d="M-68-7L-12-35Q0-41 12-35L68-7Q83 0 68 7L12 35Q0 41-12 35L-68 7Q-83 0-68-7Z" fill="#435c4c" stroke="#97b19b"/><path d="M43 26l16-8" stroke="#c6ff73" stroke-width="3" stroke-linecap="round"/></g>
+</defs>
+<path fill="url(#yggrid)" d="M0 0H280V176H0Z"/>
+<g transform="translate(147 0)">
+<use xlink:href="#ygdisk" y="105"/><use xlink:href="#ygdisk" y="83"/>
+<g transform="translate(0 60)"><path d="M-76 0V12Q-76 17-68 21L-12 49Q0 55 12 49L68 21Q76 17 76 12V0" fill="url(#ygedge)" stroke="#c7fc76"/><path d="M-68-7L-12-35Q0-41 12-35L68-7Q83 0 68 7L12 35Q0 41-12 35L-68 7Q-83 0-68-7Z" fill="url(#ygtop)" stroke="#eaffbe" stroke-width="1.5"/>
+<g transform="matrix(.7 .35 -.7 .35 0 -18)" fill="#395624"><path d="M0 0H21V32H0ZM0 36H21V51H0ZM25 0H51V15H25ZM25 19H51V30H25Z"/><rect x="27" y="36" width="22" height="13" stroke="#395624" stroke-width="4" fill="none"/></g></g></g>
+<path d="M223 23q1 13 12 14-11 1-12 14-1-13-12-14 11-1 12-14M55 91q1 9 8 10-7 1-8 10-1-9-8-10 7-1 8-10" fill="#dbffa5"/>
+</svg>

@@ -11,6 +11,7 @@ public final class Journal: @unchecked Sendable {
         public var action: String
         public var result: String
         public var message: String?
+        public var bundleID: String?
 
         init(rule: Rule, path: String, action: CleanAction, result: String, message: String?) {
             ruleID = rule.id
@@ -67,6 +68,20 @@ public final class Journal: @unchecked Sendable {
         } else {
             try? data.write(to: logURL)
         }
+    }
+
+    func uninstalledApps() -> [String: String] {
+        guard let data = try? Data(contentsOf: logURL, options: .mappedIfSafe) else { return [:] }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        var apps = [String: String]()
+        for line in data.split(separator: 0x0A) {
+            guard let entry = try? decoder.decode(Entry.self, from: line),
+                  entry.ruleID == "applications.uninstall", entry.result == "ok",
+                  let id = entry.bundleID else { continue }
+            apps[id] = URL(fileURLWithPath: entry.path).deletingPathExtension().lastPathComponent
+        }
+        return apps
     }
 
     func recordSession(_ report: CleanReport) {

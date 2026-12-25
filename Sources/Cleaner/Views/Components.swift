@@ -58,6 +58,22 @@ struct RiskBadge: View {
 
 // MARK: - 卡片和提示
 
+enum StorageStyle {
+    static let lime = Color(red: 0.74, green: 0.95, blue: 0.41)
+}
+
+extension View {
+    func storageBanner() -> some View {
+        self
+            .background(LinearGradient(colors: [
+                Color(red: 0.09, green: 0.13, blue: 0.12),
+                Color(red: 0.14, green: 0.22, blue: 0.18),
+                Color(red: 0.23, green: 0.34, blue: 0.21)
+            ], startPoint: .leading, endPoint: .bottomTrailing))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
 enum CardStyle {
     static let cornerRadius: CGFloat = 10
     static let padding: CGFloat = 16
@@ -111,55 +127,27 @@ struct DiskUsageBar: View {
     var selected: Int64 = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            GeometryReader { geo in
-                let width = geo.size.width
-                let total = max(Double(disk.total), 1)
-                let usedWidth = width * Double(disk.used) / total
-                let selectedWidth = min(usedWidth, width * Double(selected) / total)
-                ZStack(alignment: .leading) {
-                    Rectangle().fill(.quaternary)
-                    Rectangle().fill(usageColor).frame(width: usedWidth)
-                    if selectedWidth > 1 {
-                        Rectangle().fill(Color.green)
-                            .frame(width: selectedWidth)
-                            .offset(x: usedWidth - selectedWidth)
-                    }
+        GeometryReader { geo in
+            let total = max(Double(disk.total), 1)
+            let used = min(geo.size.width, max(0, geo.size.width * Double(disk.used) / total))
+            let marked = min(used, geo.size.width * Double(selected) / total)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.quaternary)
+                Capsule().fill(Double(disk.used) / total > 0.9 ? Color.orange : Color.primary.opacity(0.68))
+                    .frame(width: max(0, used - marked))
+                if marked > 0 {
+                    Capsule().fill(Color(red: 0.65, green: 0.85, blue: 0.17))
+                        .frame(width: marked).offset(x: used - marked)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             }
-            .frame(height: 12)
-            .accessibilityElement()
-            .accessibilityLabel("磁盘占用")
-            .accessibilityValue("已用 \(disk.used.bytes)，共 \(disk.total.bytes)")
-
-            HStack(spacing: 16) {
-                legend(usageColor, "已用", disk.used)
-                if selected > 0 { legend(.green, "已选可清理", selected) }
-                legend(Color.secondary.opacity(0.3), "可用", disk.available)
-                Spacer()
-                Text("共 \(disk.total.bytes)").foregroundStyle(.secondary)
-            }
-            .font(.callout.monospacedDigit())
         }
-    }
-
-    private var usageColor: Color {
-        let ratio = Double(disk.used) / max(Double(disk.total), 1)
-        return ratio > 0.9 ? .red : ratio > 0.75 ? .orange : .accentColor
-    }
-
-    private func legend(_ color: Color, _ title: String, _ bytes: Int64) -> some View {
-        HStack(spacing: 6) {
-            Circle().fill(color).frame(width: 8, height: 8)
-            Text(title).foregroundStyle(.secondary)
-            Text(bytes.bytes)
-        }
-        .accessibilityElement(children: .combine)
+        .frame(height: 8)
+        .accessibilityElement()
+        .accessibilityLabel("磁盘占用")
+        .accessibilityValue("已用 \(disk.used.bytes)，已选 \(selected.bytes)，共 \(disk.total.bytes)")
     }
 }
 
-/// 缺少完全磁盘访问权限时的提示条
 struct FullDiskAccessBanner: View {
     @Environment(AppModel.self) private var model
 

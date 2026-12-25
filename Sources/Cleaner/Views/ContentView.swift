@@ -4,6 +4,10 @@ import SwiftUI
 enum Destination: Hashable {
     case overview
     case category(CleanCategory)
+    case analysis
+    case residues
+    case applications
+    case device
     case history
 }
 
@@ -16,22 +20,45 @@ struct ContentView: View {
         @Bindable var model = model
         NavigationSplitView {
             List(selection: $destination) {
-                Label("概览", systemImage: "internaldrive")
+                Label("空间概览", systemImage: "rectangle.3.group")
                     .tag(Destination.overview)
+                Label("磁盘空间分析", systemImage: "chart.pie")
+                    .tag(Destination.analysis)
+                Label("应用卸载", systemImage: "square.grid.2x2")
+                    .tag(Destination.applications)
+                Label("卸载残留", systemImage: "archivebox")
+                    .tag(Destination.residues)
 
-                Section("分类") {
-                    ForEach(CleanCategory.allCases) { category in
-                        SidebarCategoryRow(category: category)
+                Section("分类清理") {
+                    ForEach(CleanCategory.navigationOrder) { category in
+                        Label(category.title, systemImage: category.symbol)
                             .tag(Destination.category(category))
                     }
                 }
 
-                Section {
+                Section("管理") {
                     Label("清理记录", systemImage: "clock.arrow.circlepath")
                         .tag(Destination.history)
+                    Label("设备状态", systemImage: "waveform.path.ecg")
+                        .tag(Destination.device)
                 }
             }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
+            .environment(\.defaultMinListRowHeight, 34)
+            .safeAreaInset(edge: .top) {
+                HStack(spacing: 8) {
+                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 38, height: 38)
+                    Text("余格").font(.title2.bold())
+                    Spacer()
+                }.padding(.horizontal, 16).padding(.vertical, 10)
+            }
+            .safeAreaInset(edge: .bottom) {
+                VStack(alignment: .leading) {
+                    Divider()
+                    SettingsLink { Label("设置", systemImage: "gearshape") }
+                        .buttonStyle(.plain).padding(14)
+                }.padding(.horizontal, 10)
+            }
+            .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 260)
         } detail: {
             Group {
                 switch destination ?? .overview {
@@ -39,19 +66,30 @@ struct ContentView: View {
                     OverviewView(destination: $destination)
                 case .category(let category):
                     CategoryView(category: category)
+                case .analysis:
+                    DiskAnalysisView(destination: $destination)
+                case .residues:
+                    AppResidueView()
+                case .applications:
+                    ApplicationsView { destination = .residues }
+                case .device:
+                    DeviceStatusView()
                 case .history:
                     HistoryView()
                 }
             }
             .frame(minWidth: 560)
         }
+        .tint(Color(red: 0.30, green: 0.52, blue: 0.24))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                if model.phase == .scanning {
+                if destination == .analysis || destination == .residues {
+                    EmptyView()
+                } else if model.phase == .scanning {
                     Button("停止扫描", systemImage: "stop.circle") { model.cancelScan() }
                         .keyboardShortcut(".")
                         .help("停止扫描（⌘.）")
-                } else {
+                } else if destination != .applications && destination != .history && destination != .device {
                     Button(model.lastScanDate == nil ? "扫描" : "重新扫描", systemImage: "arrow.clockwise") {
                         model.startScan()
                     }
@@ -80,22 +118,5 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .debugOpenSettings)) { _ in openSettings() }
         .task { await DebugSnapshot.run(model: model) }
-    }
-}
-
-struct SidebarCategoryRow: View {
-    @Environment(AppModel.self) private var model
-    let category: CleanCategory
-
-    var body: some View {
-        Label(category.title, systemImage: category.symbol)
-            .badge(badge)
-    }
-
-    /// 扫描后在侧边栏右侧显示该分类的大小
-    private var badge: Text? {
-        guard model.lastScanDate != nil else { return nil }
-        let size = model.totalSize(in: category)
-        return Text(size > 0 ? size.bytes : "—").monospacedDigit()
     }
 }

@@ -4,8 +4,7 @@ import SwiftUI
 /// 底部操作条：显示已选大小，点击后先弹出确认清单
 struct CleanBar: View {
     @Environment(AppModel.self) private var model
-    /// nil 表示概览页（统计全部分类）
-    let category: CleanCategory?
+    let category: CleanCategory
     @State private var confirming = false
 
     var body: some View {
@@ -15,28 +14,24 @@ struct CleanBar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("已选 \(selectedAll.bytes)")
                     .font(.headline.monospacedDigit())
-                Text(category == nil
-                     ? "共 \(model.selectedCount) 项，来自所有分类"
-                     : selectedHere > 0
+                Text(selectedHere > 0
                      ? "本分类 \(selectedHere.bytes) · 全部共 \(model.selectedCount) 项"
                      : "本分类未选择 · 全部共 \(model.selectedCount) 项")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if let category {
-                if model.hasMonthItems(in: category) {
-                    AgeSelectMenu(category: category)
-                }
-                Button("全不选") {
-                    model.results(in: category).forEach { model.setSelected($0, false) }
-                }
-                .disabled(selectedHere == 0)
+            if model.hasMonthItems(in: category) {
+                AgeSelectMenu(category: category)
             }
+            Button("全不选") {
+                model.results(in: category).forEach { model.setSelected($0, false) }
+            }
+            .disabled(selectedHere == 0)
             Button {
                 confirming = true
             } label: {
-                Text("清理…").frame(minWidth: 72)
+                Text("查看清理清单").frame(minWidth: 72)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -48,9 +43,6 @@ struct CleanBar: View {
         .overlay(alignment: .top) { Divider() }
         .sheet(isPresented: $confirming) {
             CleanConfirmView()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .debugShowConfirm)) { _ in
-            if category == nil { confirming = true }
         }
     }
 }

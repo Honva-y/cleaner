@@ -1,212 +1,154 @@
 import CleanCore
 import SwiftUI
 
+extension CleanCategory {
+    static let navigationOrder: [Self] = [.developer, .system, .chat, .browser, .ai, .anomaly]
+
+    var accent: Color {
+        switch self {
+        case .developer: .purple
+        case .system: .blue
+        case .chat: .green
+        case .browser: .teal
+        case .ai: .pink
+        case .anomaly: .orange
+        }
+    }
+
+    var shortSummary: String {
+        switch self {
+        case .developer: "构建产物、依赖缓存"
+        case .system: "应用缓存、系统日志"
+        case .chat: "聊天附件、视频文件"
+        case .browser: "网页缓存、离线数据"
+        case .ai: "模型文件、工具缓存"
+        case .anomaly: "旧版扩展、签名副本"
+        }
+    }
+}
+
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
-    @Environment(SystemMonitor.self) private var monitor
     @Binding var destination: Destination?
+    @State private var confirming = false
+    @State private var hovered: CleanCategory?
+
+    private static let artwork = Bundle.main.url(forResource: "Storage", withExtension: "svg")
+        .flatMap { NSImage(contentsOf: $0) }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                DeviceStatusSection()
-
-                storageCard
-
-                if !model.hasFullDiskAccess {
-                    FullDiskAccessBanner()
+            VStack(alignment: .leading, spacing: 19) {
+                hero
+                if let disk = model.disk {
+                    VStack(spacing: 10) {
+                        HStack {
+                            Label(FileManager.default.displayName(atPath: "/"), systemImage: "internaldrive")
+                                .font(.headline)
+                            Button("空间分析", systemImage: "chart.pie") { destination = .analysis }
+                                .buttonStyle(.link)
+                            Spacer()
+                            Text("可用 \(disk.available.bytes) / \(disk.total.bytes)")
+                                .foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        DiskUsageBar(disk: disk, selected: model.selectedSize())
+                            .help("已用 \(disk.used.bytes)，绿色部分为已选项目")
+                    }
                 }
-
-                if model.phase == .scanned || model.phase == .cleaning {
-                    summary
-                }
-
+                if !model.hasFullDiskAccess { FullDiskAccessBanner() }
+                Divider()
+                categories
                 ForEach(model.ruleLoadErrors, id: \.self) { error in
-                    StatusNote("自定义规则加载失败：\(error)", systemImage: "exclamationmark.triangle.fill", tint: .orange, font: .callout)
+                    StatusNote("自定义规则加载失败：\(error)", systemImage: "exclamationmark.triangle.fill", tint: .orange)
                 }
             }
-            .padding(24)
-            .frame(maxWidth: 960, alignment: .leading)
+            .padding(26)
+            .frame(maxWidth: 960)
             .frame(maxWidth: .infinity)
         }
-        .safeAreaInset(edge: .bottom) {
-            if model.phase == .scanned {
-                CleanBar(category: nil)
-            }
-        }
-        .navigationTitle("概览")
-        .onAppear { monitor.start() }
-        .onDisappear { monitor.stop() }
+        .background(Color(nsColor: .textBackgroundColor))
+        .navigationTitle("空间概览")
+        .navigationSubtitle(model.lastScanDate.map { "上次扫描 " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "")
+        .sheet(isPresented: $confirming) { CleanConfirmView() }
+        .onReceive(NotificationCenter.default.publisher(for: .debugShowConfirm)) { _ in confirming = true }
     }
 
-    /// 磁盘空间 + 扫描入口和进度：主操作留在首屏，不再单独放一块欢迎区
-    private var storageCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("磁盘空间").font(.headline)
-                if let disk = model.disk {
-                    let percent = Int((Double(disk.used) / Double(max(disk.total, 1)) * 100).rounded())
-                    Text("已使用 \(percent)%")
-                        .foregroundStyle(percent >= 90 ? .red : .secondary)
-                        .monospacedDigit()
-                }
-                Spacer()
-            }
-            if let disk = model.disk {
-                DiskUsageBar(disk: disk, selected: model.selectedSize())
+    private var hero: some View {
+        let scanning = model.phase == .scanning
+        let initial = model.phase == .idle
+        let lime = StorageStyle.lime
+        return VStack(alignment: .leading, spacing: 9) {
+            if scanning {
+                Text("正在扫描 · \(model.scanProgress.completed) / \(model.scanProgress.total)").font(.headline)
+                ProgressView(value: model.scanProgress.fraction).tint(lime)
+                Text(model.scanProgress.phase).lineLimit(1).truncationMode(.middle)
+            } else if initial {
+                Text("找出占用空间的内容").font(.title.weight(.semibold))
+                Text("扫描只读，清理前可逐项确认。").foregroundStyle(.white.opacity(0.8))
             } else {
-                Text("无法读取磁盘信息").foregroundStyle(.secondary)
+                Text("已选项目预计可释放").foregroundStyle(.white.opacity(0.85))
+                Text(model.selectedSize().bytes)
+                    .font(.system(size: 40, weight: .semibold)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
             }
-            SwapTip()
-
-            switch model.phase {
-            case .idle:
-                Divider().padding(.vertical, 4)
-                scanPrompt
-            case .scanning:
-                Divider().padding(.vertical, 4)
-                scanning
-            case .scanned, .cleaning:
-                EmptyView()
-            }
-        }
-        .card()
-    }
-
-    private var scanPrompt: some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("找出占用空间的内容").font(.headline)
-                Text("扫描只读取文件信息，不会删除任何东西。清理前你会看到完整清单并逐项确认。")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 12)
             Button {
-                model.startScan()
+                if scanning { model.cancelScan() }
+                else if initial { model.startScan() }
+                else { confirming = true }
             } label: {
-                Text("开始扫描").frame(minWidth: 80)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .keyboardShortcut(.defaultAction)
-        }
-    }
-
-    private var scanning: some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("正在扫描").font(.headline)
-                    Spacer()
-                    if model.scanProgress.total > 0 {
-                        Text("\(model.scanProgress.completed) / \(model.scanProgress.total)")
-                            .font(.callout)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(scanning ? "停止扫描" : initial ? "开始扫描" : "查看清理清单")
+                    Image(systemName: scanning ? "stop.fill" : "arrow.right")
                 }
-                ProgressView(value: model.scanProgress.fraction)
-                    .progressViewStyle(.linear)
-                    .accessibilityLabel("扫描进度")
-                Text(model.scanProgress.phase)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                .font(.headline).foregroundStyle(Color.black.opacity(0.85))
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(lime, in: RoundedRectangle(cornerRadius: 9))
             }
-            Button("停止") { model.cancelScan() }
-                .controlSize(.large)
+            .buttonStyle(.plain)
+            .disabled(!initial && !scanning && model.selectedCount == 0)
         }
-    }
-
-    private var summary: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("可清理 \(model.totalSize().bytes)")
-                    .font(.title2.weight(.semibold))
-                    .monospacedDigit()
-                if let date = model.lastScanDate {
-                    Text("扫描于 \(date.formatted(date: .omitted, time: .shortened)) · 默认只勾选了安全的项目和不活跃项目的构建产物")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: CardStyle.spacing)], spacing: CardStyle.spacing) {
-                ForEach(CleanCategory.allCases) { category in
-                    CategoryCard(category: category) {
-                        destination = .category(category)
-                    }
-                }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, minHeight: 130, alignment: .leading)
+        .padding(.trailing, 235).padding(24)
+        .background(alignment: .trailing) {
+            if let art = Self.artwork {
+                Image(nsImage: art).resizable().scaledToFit().frame(maxWidth: 282).accessibilityHidden(true)
             }
         }
+        .storageBanner()
     }
-}
 
-struct CategoryCard: View {
-    @Environment(AppModel.self) private var model
-    let category: CleanCategory
-    let open: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        let total = model.totalSize(in: category)
-        let selected = model.selectedSize(in: category)
-        Button(action: open) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Image(systemName: category.symbol)
-                        .font(.title3)
-                        .foregroundStyle(.tint)
-                        .frame(width: 24)
-                    Text(category.title).font(.headline)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+    private var categories: some View {
+        let sizes = CleanCategory.navigationOrder.map { ($0, model.totalSize(in: $0)) }
+        return VStack(spacing: 4) {
+            HStack {
+                Text("分类清理").font(.title3.weight(.semibold))
+                Spacer()
+                if model.lastScanDate != nil {
+                    Text("共发现 \(model.totalSize().bytes)").foregroundStyle(.secondary)
                 }
-                Text(total > 0 ? total.bytes : "没有发现")
-                    .font(.metricValue)
-                    .foregroundStyle(total > 0 ? .primary : .secondary)
-                Group {
-                    if selected > 0 {
-                        StatusNote("已选 \(selected.bytes)", systemImage: "checkmark.circle.fill", tint: .green)
-                    } else {
-                        Text(category.summary)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+            }.padding(.bottom, 6)
+            ForEach(sizes.sorted { $0.1 > $1.1 }, id: \.0) { category, size in
+                Button {
+                    destination = .category(category)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: category.symbol).font(.system(size: 16))
+                            .foregroundStyle(category.accent).frame(width: 34, height: 34)
+                            .background(category.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                        Text(category.title).font(.headline).frame(width: 60, alignment: .leading)
+                        Text(category.shortSummary).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer()
+                        if model.lastScanDate != nil {
+                            Text(size.bytes).font(.headline.monospacedDigit())
+                        }
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                     }
+                    .padding(8).contentShape(Rectangle())
+                    .background(.primary.opacity(hovered == category ? 0.055 : 0), in: RoundedRectangle(cornerRadius: 10))
                 }
-                .lineLimit(2, reservesSpace: true)
+                .buttonStyle(.plain)
+                .onHover { hovered = $0 ? category : nil }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card(padding: 14)
-            .overlay(
-                RoundedRectangle(cornerRadius: CardStyle.cornerRadius, style: .continuous)
-                    .strokeBorder(.separator, lineWidth: hovering ? 1 : 0)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: CardStyle.cornerRadius, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .accessibilityHint("查看\(category.title)的明细")
-    }
-}
-
-/// 交换文件也占磁盘空间，而且只有重启才会释放
-struct SwapTip: View {
-    @Environment(SystemMonitor.self) private var monitor
-
-    var body: some View {
-        if let snapshot = monitor.snapshot, snapshot.memory.swapFileSize >= 2 << 30 {
-            let days = Int(snapshot.uptime / 86400)
-            StatusNote(
-                "其中交换文件占用了 \(Int64(snapshot.memory.swapFileSize).bytes)：内存不够用时，系统会把数据暂存到磁盘上。\(days >= 7 ? "这台 Mac 已连续运行 \(days) 天，" : "")重启后这部分空间会释放。",
-                systemImage: "arrow.triangle.2.circlepath",
-                font: .callout
-            )
         }
     }
 }
