@@ -139,8 +139,8 @@ scripts/package.sh
 
 ## 发布新版本
 
-1. 修改 `Resources/Info.plist` 里的 `CFBundleShortVersionString`（如 `0.2.0`）并提交；
-2. 打同名标签并推送：`git tag v0.2.0 && git push origin v0.2.0`。
+1. 递增 `Resources/Info.plist` 里的 `CFBundleShortVersionString` 和 `CFBundleVersion`并提交；
+2. 打同名标签并推送：`git tag v0.2.1 && git push origin v0.2.1`。
 
 GitHub Actions（`.github/workflows/release.yml`）会运行测试、打包，并把 DMG 和 zip 发布到 Releases。标签和 Info.plist 的版本不一致时会直接失败。也可以在 Actions 页面手动运行，只打包不发布。
 
@@ -160,3 +160,16 @@ Sources/
 Tests/CleanCoreTests/  单元测试（全部在临时目录里运行）
 scripts/               打包、测试、图标生成
 ```
+
+## 在线更新
+
+从 0.2.1 起，使用本项目打包脚本构建的应用支持 Sparkle 更新。在「余格」应用菜单中选择「检查更新…」或切换「自动检查更新」。默认每天检查一次，安装前会提示确认。首次接入需手动安装。
+
+发布前递增版本号和构建号。构建脚本下载并校验 Sparkle，发布脚本使用本机钥匙串的 `Honva-y.Yuge` 私钥签署 ZIP 和更新清单。发布需要 GitHub CLI 对更新仓库的写入权限。**加上 `--publish` 会下载并签署已发布的 GitHub Release ZIP，公开更新说明和清单**，请先确认可以公开分发。
+
+```bash
+bash Updates/release.sh "更新说明"             # 仅本地构建、签名和验证
+bash Updates/release.sh "更新说明" --publish   # 发布到 Honva-y/app-updates
+```
+
+每次 GitHub Actions 发布成功后，再在持有更新密钥的 Mac 上执行第二条命令。客户端读取 `Honva-y/app-updates` 的 `Yuge/appcast.xml`，直接下载原 Release 的 ZIP。

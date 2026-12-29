@@ -64,7 +64,9 @@ jobs:
           cat > "$RUNNER_TEMP/notes.md" <<'EOF'
           ## 安装
 
-          下载 `余格-*.dmg`，打开后把余格拖到“应用程序”文件夹。需要 macOS 14 或更高版本，Apple 芯片和 Intel 的 Mac 都可以用。
+          从 v0.2.0 或更早版本升级，请手动安装一次。之后可在「余格」菜单检查更新，默认每天自动检查，安装前会询问。
+
+          下载 `Yuge-*.dmg`，打开后把余格拖到“应用程序”文件夹。需要 macOS 14 或更高版本，Apple 芯片和 Intel 的 Mac 都可以用。
 
           从 Cleaner 升级时，先退出并备份旧应用，再将旧应用移出“应用程序”文件夹。设置和清理记录会继续沿用。
 
@@ -76,6 +78,10 @@ jobs:
 
           首次使用请在 **系统设置 → 隐私与安全性 → 完全磁盘访问** 中添加余格。每个新版本都需要重新授权一次。
           EOF
-          gh release create "$GITHUB_REF_NAME" build/余格-*.dmg build/余格-*.zip \
+          version="${GITHUB_REF_NAME#v}"
+          for ext in dmg zip; do
+            mv "build/余格-$version.$ext" "build/Yuge-$version.$ext"
+          done
+          gh release create "$GITHUB_REF_NAME" build/Yuge-*.dmg build/Yuge-*.zip \
             --title "余格 $GITHUB_REF_NAME" \
             --notes-file "$RUNNER_TEMP/notes.md"

@@ -8,6 +8,13 @@
 #   ARCHS="arm64 x86_64" scripts/build-app.sh          # 通用版本，同时支持 Apple 芯片和 Intel（默认只编本机架构）
 set -euo pipefail
 cd "$(dirname "$0")/.."
+bash Updates/prepare.sh
+# macOS 27 独立命令行工具缺少 SwiftUI 的 State 宏，优先使用本机已有的 26 SDK。
+sdk26=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk
+sparkle=(-Xswiftc -DUSE_SPARKLE -Xswiftc "-F$PWD/.build/sparkle" -Xlinker "-F$PWD/.build/sparkle" -Xlinker -rpath -Xlinker @executable_path/../Frameworks)
+if [[ -z "${SDKROOT:-}" && "$(xcode-select -p)" == /Library/Developer/CommandLineTools && "$(xcrun --show-sdk-version)" == 27.* && -d "$sdk26" ]]; then
+    sparkle+=(--sdk "$sdk26")
+fi
 
 CONFIG=release
 APP_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleName" Resources/Info.plist)
@@ -30,8 +37,8 @@ done
 # 每个架构单独编译，再用 lipo 合并（只装 Command Line Tools 也能交叉编译）
 BINS=()
 for arch in $ARCHS; do
-  swift build -c "$CONFIG" --product Cleaner --arch "$arch"
-  BINS+=("$(swift build -c "$CONFIG" --arch "$arch" --show-bin-path)/Cleaner")
+  swift build --build-system native "${sparkle[@]}" -c "$CONFIG" --product Cleaner --arch "$arch"
+  BINS+=("$(swift build --build-system native "${sparkle[@]}" -c "$CONFIG" --arch "$arch" --show-bin-path)/Cleaner")
 done
 
 # logo 源图或生成脚本有更新时重新生成图标
@@ -57,7 +64,8 @@ if [ "$SIGN_IDENTITY" != "-" ] && ! security find-identity -v -p codesigning | g
   echo "找不到签名证书“${SIGN_IDENTITY}”，改用 ad-hoc 签名，重新构建后需要重新授予完全磁盘访问权限" >&2
   SIGN_IDENTITY=-
 fi
-codesign --force --deep --sign "$SIGN_IDENTITY" "$APP"
+bash Updates/embed.sh "$APP"
+codesign --force --sign "$SIGN_IDENTITY" "$APP"
 
 echo "已生成 ${APP}（签名：$([ "$SIGN_IDENTITY" = "-" ] && echo ad-hoc || echo "$SIGN_IDENTITY")，架构：${ARCHS}）"
 
