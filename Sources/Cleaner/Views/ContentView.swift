@@ -13,53 +13,14 @@ enum Destination: Hashable {
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    private static let windowControlsWidth: CGFloat = 98
     @Environment(\.openSettings) private var openSettings
     @State private var destination: Destination? = .overview
+    @State private var collapsed = false
 
     var body: some View {
-        @Bindable var model = model
-        NavigationSplitView {
-            List(selection: $destination) {
-                Label("空间概览", systemImage: "rectangle.3.group")
-                    .tag(Destination.overview)
-                Label("磁盘空间分析", systemImage: "chart.pie")
-                    .tag(Destination.analysis)
-                Label("应用卸载", systemImage: "square.grid.2x2")
-                    .tag(Destination.applications)
-                Label("卸载残留", systemImage: "archivebox")
-                    .tag(Destination.residues)
-
-                Section("分类清理") {
-                    ForEach(CleanCategory.navigationOrder) { category in
-                        Label(category.title, systemImage: category.symbol)
-                            .tag(Destination.category(category))
-                    }
-                }
-
-                Section("管理") {
-                    Label("清理记录", systemImage: "clock.arrow.circlepath")
-                        .tag(Destination.history)
-                    Label("设备状态", systemImage: "waveform.path.ecg")
-                        .tag(Destination.device)
-                }
-            }
-            .environment(\.defaultMinListRowHeight, 34)
-            .safeAreaInset(edge: .top) {
-                HStack(spacing: 8) {
-                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 38, height: 38)
-                    Text("余格").font(.title2.bold())
-                    Spacer()
-                }.padding(.horizontal, 16).padding(.vertical, 10)
-            }
-            .safeAreaInset(edge: .bottom) {
-                VStack(alignment: .leading) {
-                    Divider()
-                    SettingsLink { Label("设置", systemImage: "gearshape") }
-                        .buttonStyle(.plain).padding(14)
-                }.padding(.horizontal, 10)
-            }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 260)
-        } detail: {
+        HStack(spacing: 0) {
+            CleanerSidebar(destination: $destination, collapsed: $collapsed)
             Group {
                 switch destination ?? .overview {
                 case .overview:
@@ -78,10 +39,19 @@ struct ContentView: View {
                     HistoryView()
                 }
             }
-            .frame(minWidth: 560)
+            .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
         }
-        .tint(Color(red: 0.30, green: 0.52, blue: 0.24))
+        .tint(.blue)
         .toolbar {
+            // 仅补齐展开侧栏超出窗口控制键的宽度。
+            if #available(macOS 26, *), !collapsed {
+                ToolbarItem(placement: .navigation) {
+                    Color.clear
+                        .frame(width: CleanerSidebar.expandedWidth - Self.windowControlsWidth + 10, height: 1)
+                        .accessibilityHidden(true)
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
             ToolbarItem(placement: .primaryAction) {
                 if destination == .analysis || destination == .residues {
                     EmptyView()

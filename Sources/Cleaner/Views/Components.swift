@@ -58,19 +58,61 @@ struct RiskBadge: View {
 
 // MARK: - 卡片和提示
 
-enum StorageStyle {
-    static let lime = Color(red: 0.74, green: 0.95, blue: 0.41)
+extension View {
+    func panelCard() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 17)
+        return background(Color(nsColor: .controlBackgroundColor), in: shape)
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.09)))
+    }
 }
 
-extension View {
-    func storageBanner() -> some View {
-        self
-            .background(LinearGradient(colors: [
-                Color(red: 0.09, green: 0.13, blue: 0.12),
-                Color(red: 0.14, green: 0.22, blue: 0.18),
-                Color(red: 0.23, green: 0.34, blue: 0.21)
-            ], startPoint: .leading, endPoint: .bottomTrailing))
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+struct IconLift: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let hovered: Bool
+
+    func body(content: Content) -> some View {
+        let lifted = hovered && !reduceMotion
+        content
+            .scaleEffect(lifted ? 1.10 : 1)
+            .offset(y: lifted ? -2 : 0)
+            .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0.24), value: lifted)
+    }
+}
+
+struct PanelButtonStyle: ButtonStyle {
+    var compact = false
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.primary)
+            .padding(.horizontal, compact ? 13 : 12)
+            .frame(height: compact ? 25 : 29)
+            .background(.primary.opacity(configuration.isPressed ? 0.15 : hovered ? 0.10 : 0.055), in: Capsule())
+            .contentShape(Capsule())
+            .opacity(enabled ? 1 : 0.45)
+            .onHover { hovered = $0 }
+    }
+}
+
+struct PanelSearch: View {
+    let placeholder: String
+    @Binding var query: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField(placeholder, text: $query).textFieldStyle(.plain)
+            if !query.isEmpty {
+                Button("清除搜索", systemImage: "xmark.circle.fill") { query = "" }
+                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+            }
+        }
+        .font(.system(size: 12))
+        .padding(.horizontal, 10).frame(height: 29)
+        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
     }
 }
 
@@ -133,7 +175,7 @@ struct DiskUsageBar: View {
             let marked = min(used, geo.size.width * Double(selected) / total)
             ZStack(alignment: .leading) {
                 Capsule().fill(.quaternary)
-                Capsule().fill(Double(disk.used) / total > 0.9 ? Color.orange : Color.primary.opacity(0.68))
+                Capsule().fill(Double(disk.used) / total > 0.9 ? Color.orange : Color.blue)
                     .frame(width: max(0, used - marked))
                 if marked > 0 {
                     Capsule().fill(Color(red: 0.65, green: 0.85, blue: 0.17))

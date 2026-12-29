@@ -74,26 +74,29 @@ struct DiskAnalysisView: View {
             if analysis.active || analysis.report == nil {
                 scanState
             } else if let report = analysis.report {
-                tabs(report)
-                controls(report)
-                GeometryReader { proxy in
-                    ScrollView {
-                        LazyVStack(spacing: 2) {
-                            if tab == 2 { appList(report) }
-                            else { fileList(report, compact: proxy.size.width < 650) }
+                VStack(spacing: 0) {
+                    tabs(report)
+                    controls(report)
+                    GeometryReader { proxy in
+                        ScrollView {
+                            LazyVStack(spacing: 2) {
+                                if tab == 2 { appList(report) }
+                                else { fileList(report, compact: proxy.size.width < 650) }
+                            }
                         }
+                        .id(tab == 0 ? trail.last?.path ?? report.root : String(tab))
                     }
-                    .id(tab == 0 ? trail.last?.path ?? report.root : String(tab))
+                    Divider()
+                    footer(report)
                 }
-                Divider()
-                footer(report)
+                .padding(.horizontal, 16).padding(.top, 6)
+                .panelCard().padding(.top, 16)
             }
         }
-        .tint(scheme == .dark ? StorageStyle.lime : Color(red: 0.30, green: 0.52, blue: 0.24))
-        .padding(.horizontal, 26).padding(.top, 26)
+        .padding(.horizontal, 24).padding(.vertical, 18)
         .frame(maxWidth: 960)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(Color.primary.opacity(0.035))
         .navigationTitle("磁盘空间分析")
         .navigationSubtitle(analysis.active ? "正在分析" : analysis.report.map { "分析于 " + $0.date.formatted(date: .abbreviated, time: .shortened) } ?? "")
         .toolbar {
@@ -111,15 +114,15 @@ struct DiskAnalysisView: View {
     private var scanState: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                tile("chart.pie.fill", .green)
+                tile("chart.pie.fill", .blue)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(analysis.active ? "正在分析磁盘" : "分析已停止").font(.title3.bold())
+                    Text(analysis.active ? "正在分析磁盘" : "分析已停止").font(.system(size: 14, weight: .semibold))
                     Text("已检查 \(analysis.count.formatted()) 项").monospacedDigit().foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(analysis.active ? "停止分析" : "开始分析") {
                     if analysis.active { analysis.stop() } else { analysis.start() }
-                }
+                }.buttonStyle(PanelButtonStyle())
             }
             if analysis.active {
                 ProgressView().progressViewStyle(.linear).accessibilityLabel("扫描中")
@@ -128,17 +131,17 @@ struct DiskAnalysisView: View {
                 StatusNote("分析只读取文件信息。切换到其他页面后，扫描仍会继续。", systemImage: "lock.shield")
             }
         }
-        .padding(.top, 26).frame(maxHeight: .infinity, alignment: .top)
+        .padding(20).panelCard().padding(.top, 16).frame(maxHeight: .infinity, alignment: .top)
     }
 
     private func tabs(_ report: DiskAnalysis) -> some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 4) {
             section(0, "目录排行", "folder")
             section(1, "大文件", "doc", report.largeFiles.count)
             section(2, "应用占用", "square.grid.2x2", report.applications.count)
             Spacer(minLength: 0)
         }
-        .overlay(alignment: .bottom) { Divider() }
+        .font(.system(size: 12))
         .padding(.top, 8)
     }
 
@@ -154,11 +157,10 @@ struct DiskAnalysisView: View {
                         .background(.primary.opacity(0.065), in: Capsule())
                 }
             }
-            .foregroundStyle(selected ? Color.primary : .secondary)
-            .padding(.vertical, 14)
-            .overlay(alignment: .bottom) {
-                if selected { Capsule().fill(.tint).frame(height: 3) }
-            }.contentShape(Rectangle())
+            .foregroundStyle(selected ? Color.blue : .secondary)
+            .padding(.horizontal, 12).frame(height: 30)
+            .background(Color.blue.opacity(selected ? 0.1 : 0), in: Capsule())
+            .contentShape(Capsule())
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -199,15 +201,8 @@ struct DiskAnalysisView: View {
                 Text("应用本体及匹配的设置、缓存和数据").font(.callout).foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField(tab == 2 ? "搜索应用" : "搜索当前列表", text: $query).textFieldStyle(.plain)
-                if !query.isEmpty {
-                    Button("清除搜索", systemImage: "xmark.circle.fill") { query = "" }
-                        .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
-                }
-            }.padding(.horizontal, 9).frame(width: 164, height: 28)
-                .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
+            PanelSearch(placeholder: tab == 2 ? "搜索应用" : "搜索当前列表", query: $query)
+                .frame(width: 164)
         }.padding(.vertical, 12)
     }
 
@@ -368,7 +363,7 @@ struct DiskAnalysisView: View {
 
     private func reveal(_ item: DiskEntry) -> some View {
         Button("在访达中显示", systemImage: "folder") { model.reveal([item.url]) }
-            .labelStyle(.iconOnly).buttonStyle(.borderless).help("在访达中显示")
+            .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).help("在访达中显示")
     }
 
     private func badge(_ entry: DiskEntry) -> some View {
@@ -396,8 +391,8 @@ struct DiskAnalysisView: View {
 private struct DiskSummary: View {
     let disk: DiskSpace?
     let volumes: [String: Int64]
-    private let systemColor = Color(red: 0.44, green: 0.83, blue: 0.78)
-    private let swapColor = Color(red: 1, green: 0.78, blue: 0.47)
+    private let systemColor = Color.teal
+    private let swapColor = Color.orange
 
     var body: some View {
         if let disk {
@@ -409,45 +404,45 @@ private struct DiskSummary: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(FileManager.default.displayName(atPath: "/") + "  ·  已用空间", systemImage: "internaldrive")
-                        .font(.headline).foregroundStyle(.white.opacity(0.84))
+                        .font(.headline).foregroundStyle(.primary)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(used.bytes).font(.system(size: 36, weight: .semibold)).fixedSize()
-                        Text("/ \(disk.total.bytes)").font(.title3).foregroundStyle(.white.opacity(0.7))
+                        Text(used.bytes).font(.system(size: 25, weight: .semibold)).fixedSize()
+                        Text("/ \(disk.total.bytes)").font(.body).foregroundStyle(.secondary)
                     }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.68)
                     HStack(spacing: 16) {
-                        legend(volumes["Data"] == nil ? "已用" : "数据卷", data, StorageStyle.lime)
+                        legend(volumes["Data"] == nil ? "已用" : "数据卷", data, .blue)
                         if system > 0 { legend("系统及其他卷", system, systemColor) }
                         if swap > 0 { legend("交换空间", swap, swapColor) }
                     }.padding(.top, 6)
                 }
                 Spacer(minLength: 0)
                 ZStack {
-                    Circle().stroke(.white.opacity(0.16), lineWidth: 11)
-                    segment(0, data, total, StorageStyle.lime)
+                    Circle().stroke(.primary.opacity(0.07), lineWidth: 9)
+                    segment(0, data, total, .blue)
                     segment(data, data + system, total, systemColor)
                     segment(data + system, used, total, swapColor)
                     VStack(spacing: 3) {
                         Text(Double(used) / total, format: .percent.precision(.fractionLength(0)))
-                            .font(.system(size: 25, weight: .semibold)).monospacedDigit()
-                        Text("可用 \(disk.available.bytes)").font(.caption).foregroundStyle(.white.opacity(0.8))
+                            .font(.system(size: 20, weight: .semibold)).monospacedDigit()
+                        Text("可用 \(disk.available.bytes)").font(.caption).foregroundStyle(.secondary)
                             .lineLimit(1).minimumScaleFactor(0.7)
                     }.frame(width: 90)
-                }.frame(width: 116, height: 116).padding(.horizontal, 10)
-            }.foregroundStyle(.white).padding(24).storageBanner()
+                }.frame(width: 104, height: 104).padding(.horizontal, 10)
+            }.padding(20).panelCard()
         }
     }
 
     private func segment(_ start: Int64, _ end: Int64, _ total: Double, _ tint: Color) -> some View {
         let gap = min(0.003, Double(end - start) / total / 4)
         return Circle().trim(from: Double(start) / total + gap, to: Double(end) / total - gap)
-            .stroke(tint, lineWidth: 11).rotationEffect(.degrees(-90))
+            .stroke(tint, lineWidth: 9).rotationEffect(.degrees(-90))
     }
 
     private func legend(_ name: String, _ bytes: Int64, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 Circle().fill(color).frame(width: 7, height: 7)
-                Text(name).font(.caption).foregroundStyle(.white.opacity(0.8))
+                Text(name).font(.caption).foregroundStyle(.secondary)
             }
             Text(bytes.bytes).font(.headline.monospacedDigit())
         }.lineLimit(1).fixedSize()

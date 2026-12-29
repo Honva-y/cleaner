@@ -32,23 +32,32 @@ struct ApplicationsView: View {
         let eligible = Set(visible.filter { !$0.isRunning(in: running) }.map(\.id))
         let selected = apps.filter { selection.contains($0.id) }
         VStack(spacing: 0) {
-            HStack {
-                Button(eligible.isSubset(of: selection) && !eligible.isEmpty ? "取消全选" : "全选当前") {
-                    if eligible.isSubset(of: selection) { selection.subtract(eligible) }
-                    else { selection.formUnion(eligible) }
-                }
+            HStack(spacing: 12) {
+                Toggle("全选当前", isOn: Binding(
+                    get: { !eligible.isEmpty && eligible.isSubset(of: selection) },
+                    set: { select in
+                        if select { selection.formUnion(eligible) }
+                        else { selection.subtract(eligible) }
+                    }
+                ))
+                .toggleStyle(.checkbox).fixedSize()
                 .disabled(eligible.isEmpty || loading)
                 .help("只影响当前搜索结果中未运行的应用")
-                TextField("搜索应用名称或标识符", text: $query)
-                    .textFieldStyle(.roundedBorder)
-                Picker("排序", selection: $largestFirst) {
-                    Text("占用从大到小").tag(true)
-                    Text("按名称").tag(false)
+                PanelSearch(placeholder: "搜索应用名称或标识符", query: $query)
+                Menu {
+                    Picker("排序", selection: $largestFirst) {
+                        Text("占用从大到小").tag(true)
+                        Text("按名称").tag(false)
+                    }.pickerStyle(.inline)
+                } label: {
+                    Label(largestFirst ? "占用从大到小" : "按名称", systemImage: "arrow.up.arrow.down")
                 }
-                .labelsHidden()
-                .fixedSize()
+                .menuStyle(.borderlessButton).fixedSize().tint(.primary)
+                .help("排序")
                 Button("检测卸载残留", systemImage: "archivebox", action: showResidues)
-            }.padding()
+                    .buttonStyle(PanelButtonStyle()).fixedSize()
+            }
+            .font(.system(size: 12)).padding(.horizontal, 16).padding(.vertical, 14)
             Divider()
             if loading {
                 ProgressView("正在统计应用大小…").frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -60,6 +69,7 @@ struct ApplicationsView: View {
                     row(app)
                 }
                 .listStyle(.inset)
+                .scrollContentBackground(.hidden)
             }
             Divider()
             HStack(spacing: 12) {
@@ -67,7 +77,7 @@ struct ApplicationsView: View {
                     Text(message ?? "勾选多个应用可批量卸载，默认保留设置和缓存。")
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("打开废纸篓") { NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/.Trash")) }
+                    Button("打开废纸篓", systemImage: "trash") { NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/.Trash")) }
                 } else {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("已选 \(selected.count) 个应用 · \(selected.reduce(Int64(0)) { $0 + $1.size }.bytes)")
@@ -80,10 +90,16 @@ struct ApplicationsView: View {
                     Spacer()
                     Button("清空选择") { selection.removeAll() }
                     Button("卸载所选…") { pending = UninstallBatch(selected) }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                 }
-            }.padding().background(.bar)
+            }
+            .font(.system(size: 12)).buttonStyle(PanelButtonStyle())
+            .padding(.horizontal, 16).padding(.vertical, 12)
         }
+        .clipShape(RoundedRectangle(cornerRadius: 17))
+        .panelCard()
+        .padding(.horizontal, 24).padding(.vertical, 18)
+        .background(Color.primary.opacity(0.035))
         .navigationTitle("应用卸载")
         .navigationSubtitle(loading ? "" : "\(visible.count) 个应用 · 占用 \(visible.reduce(Int64(0)) { $0 + $1.size }.bytes)")
         .toolbar {
@@ -148,12 +164,13 @@ struct ApplicationsView: View {
             Text(app.size.bytes).monospacedDigit()
             Button("在访达中显示", systemImage: "folder") {
                 NSWorkspace.shared.activateFileViewerSelecting([app.url])
-            }.labelStyle(.iconOnly).buttonStyle(.borderless).help("在访达中显示")
+            }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).help("在访达中显示")
             Group {
                 if app.isRunning(in: running) {
-                    Text("运行中").foregroundStyle(.secondary).help("退出应用后即可卸载")
+                    Text("运行中").font(.callout).foregroundStyle(.secondary).help("退出应用后即可卸载")
                 } else {
                     Button("卸载…") { pending = UninstallBatch([app]) }
+                        .buttonStyle(PanelButtonStyle(compact: true))
                 }
             }.frame(width: 72)
         }.padding(.vertical, 5).help(app.bundleID)
