@@ -66,7 +66,7 @@ macOS 存储清理工具，面向开发者和国内用户。核心目标：**找
 
 ## 下载
 
-在 [Releases](https://github.com/Honva-y/cleaner/releases) 下载安装包，打开后把应用拖到“应用程序”文件夹。安装包是通用版本，Apple 芯片和 Intel 的 Mac 都可以用。
+在 [余格发布列表](https://github.com/Honva-y/app-updates/releases?q=yuge) 下载安装包，打开后把应用拖到“应用程序”文件夹。安装包是通用版本，Apple 芯片和 Intel 的 Mac 都可以用。
 
 安装包没有经过 Apple 公证，第一次打开会提示“无法验证开发者”：先打开一次，再到 **系统设置 → 隐私与安全性** 页面下方点 **仍要打开**。
 
@@ -142,7 +142,7 @@ scripts/package.sh
 1. 递增 `Resources/Info.plist` 里的 `CFBundleShortVersionString` 和 `CFBundleVersion`并提交；
 2. 打同名标签并推送：`git tag v0.2.1 && git push origin v0.2.1`。
 
-GitHub Actions（`.github/workflows/release.yml`）会运行测试、打包，并把 DMG 和 zip 发布到 Releases。标签和 Info.plist 的版本不一致时会直接失败。也可以在 Actions 页面手动运行，只打包不发布。
+GitHub Actions（`.github/workflows/release.yml`）会运行测试、打包，把 DMG 和 ZIP 保存为构建产物。构建成功后按下方「在线更新」步骤发布到 app-updates。标签和 Info.plist 的版本不一致时会直接失败。也可以在 Actions 页面手动运行，只打包不发布。
 
 ## 工程结构
 
@@ -165,11 +165,11 @@ scripts/               打包、测试、图标生成
 
 从 0.2.1 起，使用本项目打包脚本构建的应用支持 Sparkle 更新。在「余格」应用菜单中选择「检查更新…」或切换「自动检查更新」。默认每天检查一次，安装前会提示确认。首次接入需手动安装。
 
-发布前递增版本号和构建号。构建脚本下载并校验 Sparkle，发布脚本使用本机钥匙串的 `Honva-y.Yuge` 私钥签署 ZIP 和更新清单。发布需要 GitHub CLI 对更新仓库的写入权限。**加上 `--publish` 会下载并签署已发布的 GitHub Release ZIP，公开更新说明和清单**，请先确认可以公开分发。
+发布前递增版本号和构建号。构建脚本下载并校验 Sparkle，发布脚本使用本机钥匙串的 `Honva-y.Yuge` 私钥签署 ZIP 和更新清单。发布需要 GitHub CLI 对更新仓库的写入权限。**加上 `--publish` 会下载对应标签的构建产物，签署 ZIP 和清单，将 DMG、ZIP、清单和说明公开发布到 app-updates**，请先确认可以公开分发。
 
 ```bash
 bash Updates/release.sh "更新说明"             # 仅本地构建、签名和验证
 bash Updates/release.sh "更新说明" --publish   # 发布到 Honva-y/app-updates
 ```
 
-每次 GitHub Actions 发布成功后，再在持有更新密钥的 Mac 上执行第二条命令。客户端读取 `Honva-y/app-updates` 的 `Yuge/appcast.xml`，直接下载原 Release 的 ZIP。
+每次 GitHub Actions 标签构建成功后，再在持有更新密钥的 Mac 上执行第二条命令。客户端读取 `Honva-y/app-updates` 的 `Yuge/appcast.xml`，从同一仓库的 `yuge-v<版本>` Release 下载 ZIP。确认三个附件都能下载且内容一致后，发布脚本才会切换清单。
