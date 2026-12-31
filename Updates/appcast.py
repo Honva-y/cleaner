@@ -6,7 +6,7 @@ import sys
 from email.utils import formatdate
 from html import escape
 
-app, output, base_url, notes, mode = sys.argv[1:]
+app, output, base_url, notes = sys.argv[1:]
 info = plistlib.loads((Path(app) / "Contents/Info.plist").read_bytes())
 version = info["CFBundleShortVersionString"]
 build = info["CFBundleVersion"]
@@ -24,9 +24,8 @@ exe = Path(app) / "Contents/MacOS" / info["CFBundleExecutable"]
 archs = sp.check_output(["lipo", "-archs", exe], text=True).split()
 if not {"arm64", "x86_64"}.issubset(archs):
     sys.exit("更新包必须支持 arm64 和 x86_64")
-if mode != "--publish":
-    archive.unlink(missing_ok=True)
-    sp.run(["ditto", "-c", "-k", "--keepParent", app, archive], check=True)
+archive.unlink(missing_ok=True)
+sp.run(["ditto", "-c", "-k", "--keepParent", app, archive], check=True)
 signature = sp.check_output([*sign, "-p", archive], text=True).strip()
 sp.run([*sign, "--verify", archive, signature], check=True)
 feed.write_text(f'''<?xml version="1.0" encoding="utf-8"?>

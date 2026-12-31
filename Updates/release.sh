@@ -8,14 +8,17 @@ version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
 repo=Honva-y/app-updates
 tag="yuge-v$version"
 url="https://github.com/$repo/releases/download/$tag"
-out="build/releases/$version"
+source scripts/signing.sh
+require_yuge_identity
+out="build/previews/$version"
+if [[ "${2:-}" == --publish ]]; then out="build/releases/$version"; fi
+archive="Yuge-$version.zip"
 mkdir -p "$out"
 case "${2:-}" in
-    --publish)
+    --publish|--verify-ci)
         bash Updates/prepare.sh
         tmp=$(mktemp -d)
         trap 'rm -rf "$tmp"' EXIT
-        archive="Yuge-$version.zip"
         # 只发布对应标签成功构建的产物，私钥留在本机。
         commit=$(git rev-parse "v$version^{commit}")
         [[ "$commit" == "$(git rev-parse HEAD)" ]] || { echo "请切换到 v$version" >&2; exit 1; }
@@ -23,21 +26,27 @@ case "${2:-}" in
             --json databaseId,headBranch --jq ".[] | select(.headBranch == \"v$version\") | .databaseId" | head -1)
         [[ -n "$run" ]] || { echo "找不到 v$version 的成功构建" >&2; exit 1; }
         gh run download "$run" -R Honva-y/cleaner -n 余格 -D "$tmp"
-        mv "$tmp/余格-$version.zip" "$tmp/$archive"
-        cp "$tmp/余格-$version.dmg" "$out/Yuge-$version.dmg"
-        ditto -x -k "$tmp/$archive" "$tmp/unpacked"
+        ditto -x -k "$tmp/余格-$version.zip" "$tmp/unpacked"
         app="$tmp/unpacked/余格.app"
         for key in CFBundleIdentifier CFBundleVersion CFBundleShortVersionString; do
             [[ "$(plutil -extract "$key" raw "$app/Contents/Info.plist")" == "$(plutil -extract "$key" raw Resources/Info.plist)" ]] || exit 1
         done
-        cp "$tmp/$archive" "$out/$archive"
+        codesign --verify --deep --strict --all-architectures "$app"
+        archs=$(lipo -archs "$app/Contents/MacOS/Cleaner")
+        for arch in arm64 x86_64; do
+            [[ " $archs " == *" $arch "* ]] || { echo "缺少 $arch 架构" >&2; exit 1; }
+        done
+        # 仅重签主应用，保留 Sparkle 自身的嵌套签名。两种安装包必须来自同一份应用。
+        codesign --force --sign "$YUGE_SIGNING_IDENTITY" "$app"
         ;;
     --package-only) ;;
-    "") ARCHS="arm64 x86_64" bash scripts/build-app.sh ;;
+    "") CODESIGN_IDENTITY="$YUGE_SIGNING_IDENTITY" ARCHS="arm64 x86_64" bash scripts/build-app.sh ;;
     *) exit 2 ;;
 esac
+verify_yuge_signature "$app"
+bash scripts/create-dmg.sh "$app" "$out/Yuge-$version.dmg"
 feed="repos/$repo/contents/Yuge/appcast.xml"
-python3 Updates/appcast.py "$app" "$out" "$url" "$notes" "${2:-}"
+python3 Updates/appcast.py "$app" "$out" "$url" "$notes"
 if [[ "${2:-}" != --publish ]]; then
     echo "仅生成本地文件：$out"
     exit 0

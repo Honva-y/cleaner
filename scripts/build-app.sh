@@ -8,6 +8,11 @@
 #   ARCHS="arm64 x86_64" scripts/build-app.sh          # 通用版本，同时支持 Apple 芯片和 Intel（默认只编本机架构）
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/signing.sh
+SIGN_IDENTITY="${CODESIGN_IDENTITY:-$YUGE_SIGNING_IDENTITY}"
+if [[ "$SIGN_IDENTITY" == "$YUGE_SIGNING_IDENTITY" ]]; then
+    require_yuge_identity
+fi
 bash Updates/prepare.sh
 # macOS 27 独立命令行工具缺少 SwiftUI 的 State 宏，优先使用本机已有的 26 SDK。
 sdk26=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk
@@ -20,8 +25,6 @@ CONFIG=release
 APP_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleName" Resources/Info.plist)
 APP="build/$APP_NAME.app"
 INSTALL_DIR=/Applications
-# 默认用本机已有的自签名证书
-SIGN_IDENTITY="${CODESIGN_IDENTITY:-SnapLite Dev}"
 ARCHS="${ARCHS:-$(uname -m)}"
 
 OPEN=0
@@ -58,12 +61,6 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/Storage.svg "$APP/Contents/Resources/"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
-# 用固定证书签名，系统按“Bundle ID + 证书”识别 App，重新构建后“完全磁盘访问”授权仍然有效。
-# 找不到证书时退回 ad-hoc：系统只能按代码哈希识别，每次重新构建都要重新授权。
-if [ "$SIGN_IDENTITY" != "-" ] && ! security find-identity -v -p codesigning | grep -qF "\"$SIGN_IDENTITY\""; then
-  echo "找不到签名证书“${SIGN_IDENTITY}”，改用 ad-hoc 签名，重新构建后需要重新授予完全磁盘访问权限" >&2
-  SIGN_IDENTITY=-
-fi
 bash Updates/embed.sh "$APP"
 codesign --force --sign "$SIGN_IDENTITY" "$APP"
 

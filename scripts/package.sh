@@ -16,20 +16,7 @@ ZIP="build/$APP_NAME-$VERSION.zip"
 
 scripts/build-app.sh
 
-# DMG：打开后把余格拖到“应用程序”文件夹
-STAGING=$(mktemp -d)
-trap 'rm -rf "$STAGING"' EXIT
-ditto "$APP" "$STAGING/$APP_NAME.app"
-ln -s /Applications "$STAGING/Applications"
-rm -f "$DMG"
-# GitHub 的 macOS 机器上 hdiutil 偶尔报 “资源忙”，失败时重试几次
-for attempt in 1 2 3; do
-  if hdiutil create -volname "$APP_NAME $VERSION" -srcfolder "$STAGING" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null; then
-    break
-  fi
-  [ "$attempt" = 3 ] && exit 1
-  sleep 5
-done
+bash scripts/create-dmg.sh "$APP" "$DMG"
 
 # zip：用 ditto 压缩，保留签名
 rm -f "$ZIP"

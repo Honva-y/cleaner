@@ -88,7 +88,9 @@ scripts/build-app.sh --install --open
 
 首次使用请先在 **系统设置 → 隐私与安全性 → 完全磁盘访问** 中添加余格，然后重新打开。否则扫描到微信等 App 的数据时系统会弹窗询问，扫描会暂停等待；废纸篓、Safari、邮件也无法扫描。
 
-> 打包脚本默认用本机的代码签名证书 `SnapLite Dev` 签名，可以用 `CODESIGN_IDENTITY="证书名"` 换成别的证书（`security find-identity -v -p codesigning` 查看可用证书）。用固定证书签名时，重新构建后授权仍然有效；找不到证书会退回 ad-hoc 签名，每次重新构建都要重新授权。
+默认构建和正式发布使用同一张自签名证书 `Honva Developer ID`，指纹固定在 `scripts/signing.sh`。证书或私钥不可用时，默认构建会停止。其他开发者可显式指定 `CODESIGN_IDENTITY="证书名"`，或用 `CODESIGN_IDENTITY=- scripts/build-app.sh` 临时签名。请勿用临时签名包覆盖已授权的应用。
+
+从临时签名版本切换到固定签名版本时，macOS 可能要求重新授权。如果完全磁盘访问开关已打开但应用仍提示缺少权限，请退出余格，从权限列表移除旧条目，再添加“应用程序”里的余格并重启应用。
 
 ### 其他命令
 
@@ -165,11 +167,13 @@ scripts/               打包、测试、图标生成
 
 从 0.2.1 起，使用本项目打包脚本构建的应用支持 Sparkle 更新。在「余格」应用菜单中选择「检查更新…」或切换「自动检查更新」。默认每天检查一次，安装前会提示确认。首次接入需手动安装。
 
-发布前递增版本号和构建号。构建脚本下载并校验 Sparkle，发布脚本使用本机钥匙串的 `Honva-y.Yuge` 私钥签署 ZIP 和更新清单。发布需要 GitHub CLI 对更新仓库的写入权限。**加上 `--publish` 会下载对应标签的构建产物，签署 ZIP 和清单，将 DMG、ZIP、清单和说明公开发布到 app-updates**，请先确认可以公开分发。
+GitHub Actions 负责测试和编译，生成的临时签名包只用于构建验证。正式发布时，在持有两份私钥的 Mac 上运行以下命令。私钥始终留在本机。
 
 ```bash
-bash Updates/release.sh "更新说明"             # 仅本地构建、签名和验证
-bash Updates/release.sh "更新说明" --publish   # 发布到 Honva-y/app-updates
+bash Updates/release.sh "更新说明" --verify-ci   # 用当前标签的 GitHub 产物演练，不上传
+bash Updates/release.sh "更新说明" --publish     # 公开发布到 Honva-y/app-updates
 ```
 
-每次 GitHub Actions 标签构建成功后，再在持有更新密钥的 Mac 上执行第二条命令。客户端读取 `Honva-y/app-updates` 的 `Yuge/appcast.xml`，从同一仓库的 `yuge-v<版本>` Release 下载 ZIP。确认三个附件都能下载且内容一致后，发布脚本才会切换清单。
+两个命令都要求当前提交与版本标签一致。脚本从该标签成功的 GitHub Actions 任务下载 ZIP，检查应用标识、版本、架构和原签名，再用固定证书重签主应用。验证证书指纹后，从同一份应用生成 DMG 和 ZIP。Sparkle 使用钥匙串中的 `Honva-y.Yuge` 密钥签署 ZIP 和更新清单。
+
+演练结果放在 `build/previews/<版本>/`。不带参数选项时仅在本地构建验证。正式发布需要 GitHub CLI 对更新仓库的写入权限。脚本确认三个附件都能下载且内容一致后，才会切换 `Honva-y/app-updates` 的 `Yuge/appcast.xml`。客户端从该仓库的 `yuge-v<版本>` Release 下载 ZIP。
